@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 .idea/
+.run/
 .vscode/
 
 # Build outputs
@@ -9,8 +10,8 @@ build/
 out/
 build-apk/
 *.apk
-!android-prebuilt/*.apk
 *.aab
+*.ipa
 
 # Android & Gradle
 .gradle/
