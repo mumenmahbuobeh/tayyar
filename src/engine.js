@@ -342,18 +342,18 @@ function request(urlStr, { headers = {}, redirects = 10, timeout = 30000, cookie
 }
 
 class DownloadManager extends EventEmitter {
-  constructor({ stateFile, defaultDir, downloadDir } = {}) {
+  constructor({ stateFile, defaultDir, downloadDir, autoCategorize = true } = {}) {
     super();
     this.stateFile = stateFile;
     const os = require('os');
-    const safeDefault = defaultDir || downloadDir || path.join(os.homedir(), 'Downloads', 'Tayyar');
+    const safeDefault = defaultDir || downloadDir || path.join(os.homedir(), 'Downloads');
     this.settings = {
       downloadDir: safeDefault,
       connections: 8,
       maxConcurrent: 3,
       speedLimitKB: 0,
       retries: 5,
-      autoCategorize: true,
+      autoCategorize,
       watchClipboard: true,
       theme: 'dark',
       lang: 'ar',
@@ -374,6 +374,10 @@ class DownloadManager extends EventEmitter {
     try {
       const s = JSON.parse(fs.readFileSync(this.stateFile, 'utf8'));
       Object.assign(this.settings, s.settings || {});
+      // Migrate legacy default Downloads/Tayyar folder to Downloads directly
+      if (this.settings.downloadDir && /[\\/]Downloads[\\/]Tayyar[\\/]?$/i.test(this.settings.downloadDir)) {
+        this.settings.downloadDir = path.dirname(this.settings.downloadDir);
+      }
       this.downloads = Array.isArray(s.downloads) ? s.downloads : [];
       for (const d of this.downloads) if (d.status === 'downloading') d.status = 'paused';
     } catch (_) { /* first run */ }
@@ -815,7 +819,7 @@ class DownloadManager extends EventEmitter {
     }
     d.category = categoryOf(d.filename);
     const os = require('os');
-    const base = d.saveDir || this.settings.downloadDir || path.join(os.homedir(), 'Downloads', 'Tayyar');
+    const base = d.saveDir || this.settings.downloadDir || path.join(os.homedir(), 'Downloads');
     const dir = !d.saveDir && this.settings.autoCategorize ? path.join(base, CATEGORY_DIR[d.category] || 'General') : base;
     fs.mkdirSync(dir, { recursive: true });
     d.path = uniquePath(dir, d.filename);

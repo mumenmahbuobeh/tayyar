@@ -177,7 +177,7 @@ function startBridge() {
           const rawName = String(payload.filename || `Story_${Date.now()}.${ext}`)
             .replace(/[\\/:*?"<>|\r\n]/g, '_');
           const finalName = rawName.includes('.') ? rawName : `${rawName}.${ext}`;
-          const storiesDir = path.join(mgr?.settings?.saveDir || path.join(app.getPath('downloads'), 'Tayyar'), 'Stories');
+          const storiesDir = path.join(mgr?.settings?.downloadDir || app.getPath('downloads'), 'Stories');
           fs.mkdirSync(storiesDir, { recursive: true });
           const destPath = path.join(storiesDir, finalName);
           fs.writeFileSync(destPath, buf);
@@ -502,7 +502,8 @@ app.whenReady().then(() => {
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
   mgr = new DownloadManager({
     stateFile: path.join(app.getPath('userData'), 'state.json'),
-    defaultDir: path.join(app.getPath('downloads'), 'Tayyar'),
+    defaultDir: app.getPath('downloads'),
+    autoCategorize: false,
   });
   mgr.on('update', (d) => send('dl:update', d));
   mgr.on('progress', (b) => send('dl:progress', b));

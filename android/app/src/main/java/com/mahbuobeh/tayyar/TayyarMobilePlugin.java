@@ -1114,7 +1114,7 @@ public class TayyarMobilePlugin extends Plugin {
 
     private Uri insertMediaStoreEntry(ContentResolver resolver, String filename, String mimeType, boolean isStory) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null;
-        String sub = isStory ? "/Tayyar/Stories" : "/Tayyar";
+        String sub = isStory ? "/Tayyar/Stories" : "";
 
         if (mimeType.startsWith("video/")) {
             ContentValues values = new ContentValues();

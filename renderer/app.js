@@ -579,6 +579,26 @@
     el._t = setTimeout(() => { el.hidden = true; }, 3200);
   }
 
+  /* ---------------- THEME CONTROLLER ---------------- */
+  function applyTheme(theme, silent = false) {
+    const normalized = theme === 'light' ? 'light' : 'dark';
+    S.theme = normalized;
+    document.documentElement.setAttribute('data-theme', normalized);
+    document.body.classList.toggle('light-theme', normalized === 'light');
+    document.body.classList.toggle('dark-theme', normalized !== 'light');
+
+    const cfgThemeEl = $('#cfgTheme');
+    if (cfgThemeEl && cfgThemeEl.value !== normalized) cfgThemeEl.value = normalized;
+
+    try { localStorage.setItem('tayyar_theme', normalized); } catch (_) {}
+    if (!silent) {
+      if (S.settings) S.settings.theme = normalized;
+      if (window.tayyar?.settings?.set) {
+        window.tayyar.settings.set({ theme: normalized }).catch(() => {});
+      }
+    }
+  }
+
   /* ---------------- LANGUAGE CONTROLLER ---------------- */
   function applyLanguage(lang, silent = false) {
     const normalized = lang === 'ar' ? 'ar' : 'en';
@@ -2403,8 +2423,9 @@
     activeSocialData = null;
     if (addErrMsg) addErrMsg.hidden = true;
 
-    if (taskSaveDir && S.settings.defaultDir) {
-      taskSaveDir.value = S.settings.defaultDir;
+    const preferredDir = S.settings?.downloadDir || S.settings?.defaultDir || '';
+    if (taskSaveDir && preferredDir) {
+      taskSaveDir.value = preferredDir;
     }
   }
 
@@ -2925,6 +2946,17 @@
       const modalId = card.dataset.settingModal;
       const modal = $(`#${modalId}`);
       if (modal) {
+        if (modalId === 'appearanceModal') {
+          const cfgThemeEl = $('#cfgTheme');
+          if (cfgThemeEl) cfgThemeEl.value = S.theme || S.settings?.theme || 'dark';
+          const cfgLangEl = $('#cfgLang');
+          if (cfgLangEl) cfgLangEl.value = S.lang || 'en';
+        } else if (modalId === 'downloadsModal') {
+          const cfgDefaultSaveDir = $('#cfgDefaultSaveDir');
+          if (cfgDefaultSaveDir) {
+            cfgDefaultSaveDir.value = S.settings?.downloadDir || S.settings?.defaultDir || '';
+          }
+        }
         modal.showModal();
       }
     });
@@ -2940,20 +2972,61 @@
 
   // Wire save buttons
   $$('.modal-save').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       const modal = btn.closest('dialog');
       if (modal) {
+        if (modal.id === 'downloadsModal') {
+          const cfgDefaultSaveDir = $('#cfgDefaultSaveDir');
+          const chosenDir = cfgDefaultSaveDir?.value?.trim();
+          if (chosenDir) {
+            S.settings.downloadDir = chosenDir;
+            if (window.tayyar?.settings?.set) {
+              await window.tayyar.settings.set({ downloadDir: chosenDir }).catch(() => {});
+            }
+          }
+        } else if (modal.id === 'appearanceModal') {
+          const cfgThemeEl = $('#cfgTheme');
+          if (cfgThemeEl) applyTheme(cfgThemeEl.value);
+          const cfgLangEl = $('#cfgLang');
+          if (cfgLangEl && cfgLangEl.value !== S.lang) applyLanguage(cfgLangEl.value);
+        }
         modal.close();
         toast(S.lang === 'ar' ? 'تم حفظ التغييرات بنجاح' : 'Settings saved successfully');
       }
     });
   });
 
+  // Theme select inside Appearance modal
+  const cfgTheme = $('#cfgTheme');
+  if (cfgTheme) {
+    cfgTheme.addEventListener('change', (e) => {
+      applyTheme(e.target.value);
+    });
+  }
+
   // Language select inside Appearance modal
   const cfgLang = $('#cfgLang');
   if (cfgLang) {
     cfgLang.addEventListener('change', (e) => {
       applyLanguage(e.target.value);
+    });
+  }
+
+  // Default Download Folder Browse button inside Downloads modal
+  const bBrowseCfgSaveDir = $('#bBrowseCfgSaveDir');
+  const cfgDefaultSaveDir = $('#cfgDefaultSaveDir');
+  if (bBrowseCfgSaveDir && cfgDefaultSaveDir) {
+    bBrowseCfgSaveDir.addEventListener('click', async () => {
+      if (window.tayyar?.chooseDir) {
+        const dir = await window.tayyar.chooseDir();
+        if (dir) {
+          cfgDefaultSaveDir.value = dir;
+          S.settings.downloadDir = dir;
+          if (window.tayyar?.settings?.set) {
+            await window.tayyar.settings.set({ downloadDir: dir }).catch(() => {});
+          }
+        }
+      }
     });
   }
 
@@ -4937,6 +5010,15 @@
     } catch (e) {
       console.error('Init error:', e);
     }
+
+    // Apply saved theme (dark or light)
+    let savedTheme = 'dark';
+    try {
+      savedTheme = localStorage.getItem('tayyar_theme') || S.settings?.theme || 'dark';
+    } catch (_) {
+      savedTheme = S.settings?.theme || 'dark';
+    }
+    applyTheme(savedTheme, true);
 
     // Apply pure language (100% English or 100% Arabic across Desktop & Mobile)
     let savedLang = 'en';
