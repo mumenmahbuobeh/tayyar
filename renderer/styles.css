@@ -184,7 +184,7 @@ html[dir="rtl"] .modal-foot {
   height: 100vh;
   width: 100vw;
   background-color: var(--bg-app);
-  transition: grid-template-columns 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: grid-template-columns 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ================= COLLAPSIBLE SIDEBAR ================= */
@@ -413,11 +413,11 @@ html[dir="rtl"] .app-layout.sidebar-collapsed {
 @keyframes appleViewEnter {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.985);
+    transform: translate3d(0, 10px, 0) scale(0.99);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -425,11 +425,12 @@ html[dir="rtl"] .app-layout.sidebar-collapsed {
   display: none;
   padding: 24px 32px 40px;
   min-height: 100%;
+  will-change: transform, opacity;
 }
 
 .view-panel.active {
   display: block;
-  animation: appleViewEnter 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: appleViewEnter 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .view-header {
@@ -521,7 +522,8 @@ button:active,
   flex-direction: column;
   position: relative;
   box-shadow: inset 0 1px 1.5px 0 rgba(255, 255, 255, 0.25), 0 14px 36px rgba(0, 0, 0, 0.55);
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s ease, border-color 0.28s ease;
+  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.26s ease, border-color 0.26s ease, background 0.26s ease;
+  will-change: transform;
   min-height: 140px;
   min-width: 0;
   overflow: hidden;
@@ -531,7 +533,7 @@ button:active,
   border-color: rgba(255, 255, 255, 0.28);
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.03) 100%), rgba(28, 30, 38, 0.85);
   box-shadow: inset 0 1px 2px 0 rgba(255, 255, 255, 0.38), 0 20px 48px rgba(0, 0, 0, 0.75);
-  transform: translateY(-3px) scale(1.01);
+  transform: translate3d(0, -3px, 0) scale(1.008);
 }
 
 .card-header {
@@ -2031,6 +2033,22 @@ html[dir="rtl"] .switch-toggle input:checked + .switch-slider:before {
 }
 
 /* ================= EXACT APPLE LIQUID GLASS MODALS ================= */
+@keyframes modalSpringIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes backdropFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .sleek-modal {
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 26px;
@@ -2038,6 +2056,7 @@ html[dir="rtl"] .switch-toggle input:checked + .switch-slider:before {
   backdrop-filter: blur(36px) saturate(135%);
   -webkit-backdrop-filter: blur(36px) saturate(135%);
   color: var(--text-main);
+  color-scheme: dark;
   padding: 0;
   max-width: 540px;
   width: 90vw;
@@ -2045,6 +2064,14 @@ html[dir="rtl"] .switch-toggle input:checked + .switch-slider:before {
   margin: auto;
   overflow: hidden;
   position: relative;
+}
+
+.sleek-modal[open] {
+  animation: modalSpringIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sleek-modal[open]::backdrop {
+  animation: backdropFadeIn 0.22s ease-out forwards;
 }
 
 .sleek-modal.modal-large {
@@ -2165,22 +2192,45 @@ html[dir="rtl"] .about-top-close {
   margin-top: 2px;
 }
 
-.styled-select, .styled-input-num {
-  background-color: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+.styled-select, .styled-input-num, select {
+  background-color: #141820;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 12px;
   padding: 8px 14px;
-  color: #ffffff;
+  color: var(--text-main, #f8fafc);
+  color-scheme: dark;
   font-size: 12.5px;
   outline: none;
   font-family: inherit;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
 }
 
-.styled-select:focus, .styled-input-num:focus {
+.styled-select:hover, select:hover {
+  border-color: rgba(56, 189, 248, 0.45);
+  background-color: #191f2a;
+}
+
+.styled-select:focus, .styled-input-num:focus, select:focus {
   border-color: #0ea5e9;
   box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.25);
-  background-color: rgba(255, 255, 255, 0.09);
+  background-color: #1b222e;
+}
+
+select option,
+select optgroup,
+.styled-select option,
+.styled-select optgroup {
+  background-color: #141820 !important;
+  color: #f8fafc !important;
+  color-scheme: dark;
+}
+
+select option:checked,
+select option:hover,
+.styled-select option:checked,
+.styled-select option:hover {
+  background-color: #0284c7 !important;
+  color: #ffffff !important;
 }
 
 .styled-select.sm {

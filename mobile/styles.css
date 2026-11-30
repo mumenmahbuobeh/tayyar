@@ -170,12 +170,13 @@ body.theme-cyan .ambient-aura {
 
 .tab-view.active {
   display: block;
-  animation: fadeSlideIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+  animation: fadeSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes fadeSlideIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.992); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 /* ==================== HOME TOP BRAND BAR ==================== */
@@ -1273,9 +1274,10 @@ html[dir="rtl"] .ios-chev { transform: scaleX(-1); }
 
 .ios-select,
 .pill-action-btn {
-  background: var(--surface-2);
+  background: #141820;
   border: 1px solid var(--border-strong);
-  color: #ffffff;
+  color: #f8fafc;
+  color-scheme: dark;
   border-radius: 999px;
   padding: 6px 13px;
   font-size: 12.5px;
@@ -1283,11 +1285,24 @@ html[dir="rtl"] .ios-chev { transform: scaleX(-1); }
   outline: none;
   cursor: pointer;
   flex-shrink: 0;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease;
 }
 
-.ios-select option {
-  background: #121216;
-  color: #ffffff;
+select option,
+select optgroup,
+.ios-select option,
+.ios-select optgroup {
+  background-color: #141820 !important;
+  color: #f8fafc !important;
+  color-scheme: dark;
+}
+
+select option:checked,
+select option:hover,
+.ios-select option:checked,
+.ios-select option:hover {
+  background-color: #0284c7 !important;
+  color: #ffffff !important;
 }
 
 .ios-switch {
