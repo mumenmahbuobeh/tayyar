@@ -378,6 +378,7 @@ class DownloadManager extends EventEmitter {
       if (this.settings.downloadDir && /[\\/]Downloads[\\/]Tayyar[\\/]?$/i.test(this.settings.downloadDir)) {
         this.settings.downloadDir = path.dirname(this.settings.downloadDir);
       }
+      this.settings.theme = 'dark';
       this.downloads = Array.isArray(s.downloads) ? s.downloads : [];
       for (const d of this.downloads) if (d.status === 'downloading') d.status = 'paused';
     } catch (_) { /* first run */ }

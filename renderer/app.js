@@ -580,12 +580,12 @@
   }
 
   /* ---------------- THEME CONTROLLER ---------------- */
-  function applyTheme(theme, silent = false) {
-    const normalized = theme === 'light' ? 'light' : 'dark';
+  function applyTheme(_theme, silent = false) {
+    const normalized = 'dark';
     S.theme = normalized;
     document.documentElement.setAttribute('data-theme', normalized);
-    document.body.classList.toggle('light-theme', normalized === 'light');
-    document.body.classList.toggle('dark-theme', normalized !== 'light');
+    document.body.classList.remove('light-theme');
+    document.body.classList.add('dark-theme');
 
     const cfgThemeEl = $('#cfgTheme');
     if (cfgThemeEl && cfgThemeEl.value !== normalized) cfgThemeEl.value = normalized;
