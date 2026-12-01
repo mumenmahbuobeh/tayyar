@@ -901,41 +901,149 @@ public class TayyarMobilePlugin extends Plugin {
     }
 
     private JSObject resolveInstagram(String url) {
-        // 1. Instagram public embed endpoint (/p/{code}/embed/captioned/)
-        try {
-            Matcher sc = Pattern.compile("/(?:p|reel|tv)/([A-Za-z0-9_-]+)").matcher(url);
-            if (sc.find()) {
-                String code = sc.group(1);
-                String html = httpGetText("https://www.instagram.com/p/" + code + "/embed/captioned/", UA_CHROME_DESKTOP, "https://www.instagram.com/");
-                if (!html.isEmpty()) {
-                    Matcher mv = Pattern.compile("\"video_url\"\\s*:\\s*\"(https:[^\"\\\\]+)\"").matcher(html);
-                    Matcher mi = Pattern.compile("\"display_url\"\\s*:\\s*\"(https:[^\"\\\\]+)\"").matcher(html);
-                    String vidUrl = mv.find() ? mv.group(1).replace("\\u0026", "&").replace("\\/", "/").replace("\\u002F", "/") : "";
-                    String imgUrl = mi.find() ? mi.group(1).replace("\\u0026", "&").replace("\\/", "/").replace("\\u002F", "/") : "";
-                    if (!vidUrl.isEmpty() || !imgUrl.isEmpty()) {
-                        boolean isVid = !vidUrl.isEmpty();
-                        JSArray formats = new JSArray();
-                        JSObject f1 = new JSObject();
-                        f1.put("id", isVid ? "video" : "image");
-                        f1.put("quality", isVid ? "Instagram HD (MP4)" : "Instagram Photo (JPG)");
-                        f1.put("ext", isVid ? "mp4" : "jpg");
-                        f1.put("url", isVid ? vidUrl : imgUrl);
-                        f1.put("directUrl", isVid ? vidUrl : imgUrl);
-                        f1.put("userAgent", UA_CHROME_DESKTOP);
-                        formats.put(f1);
+        // Resolve /share/ redirect links first
+        String targetUrl = url;
+        if (targetUrl.contains("/share/")) {
+            try {
+                HttpURLConnection redirConn = (HttpURLConnection) new URL(targetUrl).openConnection();
+                redirConn.setInstanceFollowRedirects(true);
+                redirConn.setRequestProperty("User-Agent", UA_CHROME_DESKTOP);
+                redirConn.setConnectTimeout(10000);
+                redirConn.setReadTimeout(10000);
+                redirConn.getResponseCode();
+                String finalUrl = redirConn.getURL().toString();
+                redirConn.disconnect();
+                if (finalUrl != null && !finalUrl.isEmpty()) targetUrl = finalUrl;
+            } catch (Exception ignored) {}
+        }
 
-                        JSObject ret = new JSObject();
-                        ret.put("ok", true);
-                        ret.put("platform", "Instagram");
-                        ret.put("title", "Instagram_" + code);
-                        ret.put("author", "Instagram");
-                        ret.put("thumbnail", imgUrl);
-                        ret.put("formats", formats);
-                        return ret;
+        Matcher sc = Pattern.compile("/(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)").matcher(targetUrl);
+        String code = sc.find() ? sc.group(1) : "";
+
+        // 1. Instagram public embed endpoints (/p/{code}/embed/captioned/ and /reel/{code}/embed/)
+        if (!code.isEmpty()) {
+            String[] embedUrls = new String[] {
+                "https://www.instagram.com/p/" + code + "/embed/captioned/",
+                "https://www.instagram.com/reel/" + code + "/embed/"
+            };
+            for (String eUrl : embedUrls) {
+                try {
+                    String html = httpGetText(eUrl, UA_CHROME_DESKTOP, "https://www.instagram.com/");
+                    if (!html.isEmpty()) {
+                        Matcher mv = Pattern.compile("\"(?:video_url|playable_url|contentUrl)\"\\s*:\\s*\"(https:[^\"\\\\]+)\"").matcher(html);
+                        if (!mv.find()) {
+                            mv = Pattern.compile("\"video_versions\"\\s*:\\s*\\[\\s*\\{[^}]*\"url\"\\s*:\\s*\"(https:[^\"\\\\]+)\"").matcher(html);
+                        }
+                        if (!mv.find()) {
+                            mv = Pattern.compile("<video[^>]+src=[\"'](https://[^\"']+)[\"']", Pattern.CASE_INSENSITIVE).matcher(html);
+                        }
+                        Matcher mi = Pattern.compile("\"(?:display_url|thumbnailUrl)\"\\s*:\\s*\"(https:[^\"\\\\]+)\"").matcher(html);
+                        String vidUrl = mv.find() ? mv.group(1).replace("\\u0026", "&").replace("\\/", "/").replace("\\u002F", "/").replace("&amp;", "&") : "";
+                        String imgUrl = mi.find() ? mi.group(1).replace("\\u0026", "&").replace("\\/", "/").replace("\\u002F", "/").replace("&amp;", "&") : "";
+                        if (!vidUrl.isEmpty() || !imgUrl.isEmpty()) {
+                            boolean isVid = !vidUrl.isEmpty();
+                            JSArray formats = new JSArray();
+                            JSObject f1 = new JSObject();
+                            f1.put("id", isVid ? "video" : "image");
+                            f1.put("quality", isVid ? "Instagram HD (MP4)" : "Instagram Photo (JPG)");
+                            f1.put("ext", isVid ? "mp4" : "jpg");
+                            f1.put("url", isVid ? vidUrl : imgUrl);
+                            f1.put("directUrl", isVid ? vidUrl : imgUrl);
+                            f1.put("userAgent", UA_CHROME_DESKTOP);
+                            formats.put(f1);
+
+                            JSObject ret = new JSObject();
+                            ret.put("ok", true);
+                            ret.put("platform", "Instagram");
+                            ret.put("title", "Instagram_" + code);
+                            ret.put("author", "Instagram");
+                            ret.put("thumbnail", imgUrl);
+                            ret.put("formats", formats);
+                            return ret;
+                        }
+                    }
+                } catch (Exception ignored) {}
+            }
+
+            // 1b. Instagram public GraphQL post query
+            try {
+                String vars = URLEncoder.encode("{\"shortcode\":\"" + code + "\"}", "UTF-8");
+                String gqlUrl = "https://www.instagram.com/graphql/query/?doc_id=8845758582119845&variables=" + vars;
+                HttpURLConnection gConn = (HttpURLConnection) new URL(gqlUrl).openConnection();
+                gConn.setRequestProperty("User-Agent", UA_CHROME_DESKTOP);
+                gConn.setRequestProperty("X-IG-App-ID", "936619743392459");
+                gConn.setRequestProperty("Referer", "https://www.instagram.com/");
+                gConn.setConnectTimeout(10000);
+                gConn.setReadTimeout(12000);
+                if (gConn.getResponseCode() == 200) {
+                    String jsonTxt = readStreamText(gConn.getInputStream());
+                    JSONObject root = new JSONObject(jsonTxt);
+                    JSONObject media = root.optJSONObject("data") != null ? root.optJSONObject("data").optJSONObject("xdt_shortcode_media") : null;
+                    if (media != null) {
+                        String vidUrl = media.optString("video_url", "");
+                        String imgUrl = media.optString("display_url", "");
+                        if (!vidUrl.isEmpty() || !imgUrl.isEmpty()) {
+                            boolean isVid = !vidUrl.isEmpty();
+                            JSArray formats = new JSArray();
+                            JSObject f1 = new JSObject();
+                            f1.put("id", isVid ? "video" : "image");
+                            f1.put("quality", isVid ? "Instagram HD (MP4)" : "Instagram Photo (JPG)");
+                            f1.put("ext", isVid ? "mp4" : "jpg");
+                            f1.put("url", isVid ? vidUrl : imgUrl);
+                            f1.put("directUrl", isVid ? vidUrl : imgUrl);
+                            formats.put(f1);
+
+                            JSObject ret = new JSObject();
+                            ret.put("ok", true);
+                            ret.put("platform", "Instagram");
+                            ret.put("title", "Instagram_" + code);
+                            ret.put("author", "Instagram");
+                            ret.put("thumbnail", imgUrl);
+                            ret.put("formats", formats);
+                            return ret;
+                        }
                     }
                 }
+                gConn.disconnect();
+            } catch (Exception ignored) {}
+
+            // 1c. kkinstagram / vxinstagram proxy mirror fallback
+            String[] mirrors = new String[] {
+                "https://d.kkinstagram.com/p/" + code + "/",
+                "https://d.vxinstagram.com/p/" + code + "/"
+            };
+            for (String mUrl : mirrors) {
+                try {
+                    String html = httpGetText(mUrl, "TelegramBot (like TwitterBot)", "https://www.instagram.com/");
+                    if (!html.isEmpty()) {
+                        Matcher mv = Pattern.compile("<meta[^>]+property=[\"']og:video(?::secure_url|:url)?[\"'][^>]+content=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE).matcher(html);
+                        Matcher mi = Pattern.compile("<meta[^>]+property=[\"']og:image[\"'][^>]+content=[\"']([^\"']+)[\"']", Pattern.CASE_INSENSITIVE).matcher(html);
+                        String vidUrl = mv.find() ? mv.group(1).replace("&amp;", "&") : "";
+                        String imgUrl = mi.find() ? mi.group(1).replace("&amp;", "&") : "";
+                        if (!vidUrl.isEmpty() || !imgUrl.isEmpty()) {
+                            boolean isVid = !vidUrl.isEmpty();
+                            JSArray formats = new JSArray();
+                            JSObject f1 = new JSObject();
+                            f1.put("id", isVid ? "video" : "image");
+                            f1.put("quality", isVid ? "Instagram HD (MP4)" : "Instagram Photo (JPG)");
+                            f1.put("ext", isVid ? "mp4" : "jpg");
+                            f1.put("url", isVid ? vidUrl : imgUrl);
+                            f1.put("directUrl", isVid ? vidUrl : imgUrl);
+                            formats.put(f1);
+
+                            JSObject ret = new JSObject();
+                            ret.put("ok", true);
+                            ret.put("platform", "Instagram");
+                            ret.put("title", "Instagram_" + code);
+                            ret.put("author", "Instagram");
+                            ret.put("thumbnail", imgUrl);
+                            ret.put("formats", formats);
+                            return ret;
+                        }
+                    }
+                } catch (Exception ignored) {}
             }
-        } catch (Exception ignored) {}
+        }
 
         // 2. Direct page embedded JSON video_versions / video_url / og:video
         try {

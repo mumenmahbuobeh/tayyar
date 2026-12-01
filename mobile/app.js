@@ -1116,51 +1116,63 @@
       try {
         const sc = cleanUrl.match(/\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/);
         if (sc) {
-          const rIg = await httpFetch(`https://www.instagram.com/p/${sc[1]}/embed/captioned/`);
-          if (rIg.ok) {
-            const html = await rIg.text();
-            const mv = html.match(/"video_url"\s*:\s*"(https:[^"\\]+)"/);
-            const mi = html.match(/"display_url"\s*:\s*"(https:[^"\\]+)"/);
-            const vUrl = mv ? mv[1].replace(/\\u0026/g, '&').replace(/\\\//g, '/').replace(/\\u002F/g, '/') : '';
-            const iUrl = mi ? mi[1].replace(/\\u0026/g, '&').replace(/\\\//g, '/').replace(/\\u002F/g, '/') : '';
-            if (vUrl || iUrl) {
-              return {
-                ok: true,
-                platform: 'Instagram',
-                platformId: 'instagram',
-                platformIcon: '📷',
-                title: `Instagram_${sc[1]}`,
-                author: 'Instagram',
-                thumbnail: iUrl,
-                formats: [{ id: vUrl ? 'video' : 'image', ext: vUrl ? 'mp4' : 'jpg', url: vUrl || iUrl, directUrl: vUrl || iUrl }],
-              };
+          for (const embedUrl of [
+            `https://www.instagram.com/p/${sc[1]}/embed/captioned/`,
+            `https://www.instagram.com/reel/${sc[1]}/embed/`,
+          ]) {
+            const rIg = await httpFetch(embedUrl);
+            if (rIg.ok) {
+              const html = await rIg.text();
+              const mv = html.match(/"(?:video_url|playable_url|contentUrl)"\s*:\s*"(https:[^"\\]+)"/)
+                || html.match(/"video_versions"\s*:\s*\[\s*\{[^}]*"url"\s*:\s*"(https:[^"\\]+)"/)
+                || html.match(/<video[^>]+src=["'](https:\/\/[^"']+)["']/i);
+              const mi = html.match(/"(?:display_url|thumbnailUrl)"\s*:\s*"(https:[^"\\]+)"/);
+              const vUrl = mv ? mv[1].replace(/\\u0026/g, '&').replace(/\\\//g, '/').replace(/\\u002F/g, '/').replace(/&amp;/g, '&') : '';
+              const iUrl = mi ? mi[1].replace(/\\u0026/g, '&').replace(/\\\//g, '/').replace(/\\u002F/g, '/').replace(/&amp;/g, '&') : '';
+              if (vUrl || iUrl) {
+                return {
+                  ok: true,
+                  platform: 'Instagram',
+                  platformId: 'instagram',
+                  platformIcon: '📷',
+                  title: `Instagram_${sc[1]}`,
+                  author: 'Instagram',
+                  thumbnail: iUrl,
+                  formats: [{ id: vUrl ? 'video' : 'image', ext: vUrl ? 'mp4' : 'jpg', url: vUrl || iUrl, directUrl: vUrl || iUrl }],
+                };
+              }
             }
           }
         }
       } catch (_) {}
 
-      // Fallback via DDInstagram / InstaFix API
+      // Fallback via kkinstagram / ddinstagram
       try {
-        const sc = cleanUrl.match(/\/(?:p|reel|tv)\/([A-Za-z0-9_-]+)/);
+        const sc = cleanUrl.match(/\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)/);
         if (sc) {
-          const rDd = await httpFetch(`https://api.ddinstagram.com/v1/post/${sc[1]}`);
-          if (rDd.ok) {
-            const jDd = await rDd.json();
-            const media = jDd?.item || jDd;
-            const vUrl = media?.video_url || media?.videos?.[0]?.url || '';
-            const iUrl = media?.image_url || media?.images?.[0]?.url || '';
-            if (vUrl || iUrl) {
-              return {
-                ok: true,
-                platform: 'Instagram',
-                platformId: 'instagram',
-                platformIcon: '📷',
-                title: `Instagram_${sc[1]}`,
-                author: media?.user?.username || 'Instagram',
-                thumbnail: iUrl,
-                formats: [{ id: vUrl ? 'video' : 'image', ext: vUrl ? 'mp4' : 'jpg', url: vUrl || iUrl, directUrl: vUrl || iUrl }],
-              };
-            }
+          for (const mirror of [`https://d.kkinstagram.com/p/${sc[1]}/`, `https://d.vxinstagram.com/p/${sc[1]}/`]) {
+            try {
+              const rM = await httpFetch(mirror, { headers: { 'User-Agent': 'TelegramBot (like TwitterBot)' } });
+              if (rM.ok) {
+                const html = await rM.text();
+                const mv = html.match(/<meta[^>]+property=["']og:video(?::secure_url|:url)?["'][^>]+content=["']([^"']+)["']/i);
+                const mi = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
+                const vUrl = mv ? mv[1].replace(/&amp;/g, '&') : '';
+                const iUrl = mi ? mi[1].replace(/&amp;/g, '&') : '';
+                if (vUrl || iUrl) {
+                  return {
+                    ok: true,
+                    platform: 'Instagram',
+                    platformId: 'instagram',
+                    platformIcon: '📷',
+                    title: `Instagram_${sc[1]}`,
+                    author: 'Instagram',
+                    thumbnail: iUrl,
+                    formats: [{ id: vUrl ? 'video' : 'image', ext: vUrl ? 'mp4' : 'jpg', url: vUrl || iUrl, directUrl: vUrl || iUrl }],
+                  };
+                }
+              }
+            } catch (_) {}
           }
         }
       } catch (_) {}

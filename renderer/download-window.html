@@ -275,19 +275,27 @@
         document.getElementById('dlExt').textContent = ext;
         document.getElementById('dlFilename').textContent = name;
         document.getElementById('dlUrl').textContent = d.url || '';
-        document.title = `${d.status === 'completed' ? '✓' : (d.total > 0 ? Math.min(100, Math.round((d.downloaded / d.total) * 100)) + '%' : '')} ${name} — Tayyar`;
-
-        const pct = d.status === 'completed' ? 100 : (d.total > 0 ? Math.min(99, Math.round((d.downloaded / d.total) * 100)) : 0);
+        const totalSize = Number(d.size || d.total || 0);
+        const downloaded = Number(d.downloaded || 0);
+        const pct = d.status === 'completed'
+          ? 100
+          : (totalSize > 0
+              ? Math.min(99, Math.round((downloaded / totalSize) * 100))
+              : Math.min(99, Math.round(Number(d.percent) || 0)));
+        document.title = `${d.status === 'completed' ? '✓' : pct + '%'} ${name} — Tayyar`;
         document.getElementById('dlPct').textContent = `${pct}%`;
         document.getElementById('dlBar').style.width = `${pct}%`;
-        document.getElementById('dlTotal').textContent = d.total > 0 ? fmtBytes(d.total) : '--';
-        document.getElementById('dlDone').textContent = fmtBytes(d.downloaded || 0);
+        document.getElementById('dlTotal').textContent = totalSize > 0 ? fmtBytes(totalSize) : '--';
+        document.getElementById('dlDone').textContent = fmtBytes(downloaded);
         document.getElementById('dlSpeed').textContent = d.status === 'completed'
           ? (isAr ? 'مكتمل' : 'Completed')
           : `${fmtBytes(d.speed || 0)}/s`;
+        const etaSec = (typeof d.eta === 'number' && d.eta > 0)
+          ? d.eta
+          : (d.speed > 0 && totalSize > 0 ? (totalSize - downloaded) / d.speed : 0);
         document.getElementById('dlEta').textContent = d.status === 'completed'
           ? (isAr ? 'تم الانتهاء' : 'Done')
-          : (d.speed > 0 && d.total > 0 ? fmtEta((d.total - d.downloaded) / d.speed) : (isAr ? 'جاري الحساب...' : 'Calculating...'));
+          : (etaSec > 0 ? fmtEta(etaSec) : (isAr ? 'جاري الحساب...' : 'Calculating...'));
         document.getElementById('dlResume').textContent = d.resumable !== false ? (isAr ? 'نعم' : 'Yes') : (isAr ? 'لا' : 'No');
 
         const dot = document.getElementById('dlDot');
