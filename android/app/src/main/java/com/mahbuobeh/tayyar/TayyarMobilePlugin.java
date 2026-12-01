@@ -1184,6 +1184,7 @@ public class TayyarMobilePlugin extends Plugin {
             activeTasks.put(downloadId, task);
 
             final Context context = getContext().getApplicationContext();
+            TayyarDownloadService.onTaskStarted(context, safeFilename);
 
             new Thread(new Runnable() {
                 @Override
@@ -1261,10 +1262,10 @@ public class TayyarMobilePlugin extends Plugin {
                                 mediaStoreUri = insertMediaStoreEntry(resolver, task.filename, task.mimeType, false);
                                 if (mediaStoreUri != null) {
                                     os = resolver.openOutputStream(mediaStoreUri);
-                                    String folder = task.mimeType.startsWith("video/") ? "Movies/Tayyar/"
-                                        : task.mimeType.startsWith("image/") ? "Pictures/Tayyar/"
-                                        : task.mimeType.startsWith("audio/") ? "Music/Tayyar/"
-                                        : "Downloads/Tayyar/";
+                                    String folder = task.mimeType.startsWith("video/") ? "Movies/"
+                                        : task.mimeType.startsWith("image/") ? "Pictures/"
+                                        : task.mimeType.startsWith("audio/") ? "Music/"
+                                        : "Downloads/";
                                     task.savedPath = folder + task.filename;
                                 }
                             } catch (Exception msEx) {
@@ -1278,12 +1279,12 @@ public class TayyarMobilePlugin extends Plugin {
                                     ContentValues dlVals = new ContentValues();
                                     dlVals.put(MediaStore.Downloads.DISPLAY_NAME, "Tayyar_" + System.currentTimeMillis() + "_" + task.filename);
                                     dlVals.put(MediaStore.Downloads.MIME_TYPE, task.mimeType);
-                                    dlVals.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Tayyar");
+                                    dlVals.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
                                     dlVals.put(MediaStore.Downloads.IS_PENDING, 1);
                                     mediaStoreUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, dlVals);
                                     if (mediaStoreUri != null) {
                                         os = resolver.openOutputStream(mediaStoreUri);
-                                        task.savedPath = "Downloads/Tayyar/" + task.filename;
+                                        task.savedPath = "Downloads/" + task.filename;
                                     }
                                 } catch (Exception dlEx) {
                                     Log.w(TAG, "MediaStore.Downloads fallback warning: " + dlEx.getMessage());
@@ -1322,6 +1323,7 @@ public class TayyarMobilePlugin extends Plugin {
                         byte[] buffer = new byte[65536];
                         int read;
                         long lastTime = System.currentTimeMillis();
+                        long lastNotifTime = lastTime;
                         long lastBytes = 0;
 
                         while (!task.cancelled.get() && (read = is.read(buffer)) != -1) {
@@ -1338,6 +1340,10 @@ public class TayyarMobilePlugin extends Plugin {
                                 }
                                 lastTime = now;
                                 lastBytes = task.downloaded;
+                                if (now - lastNotifTime >= 1200) {
+                                    lastNotifTime = now;
+                                    TayyarDownloadService.updateProgress(context, safeFilename, task.percent);
+                                }
                             }
                         }
 
@@ -1384,6 +1390,7 @@ public class TayyarMobilePlugin extends Plugin {
                             try { directFile.delete(); } catch (Exception ignored) {}
                         }
                     } finally {
+                        TayyarDownloadService.onTaskFinished(context);
                         try { if (is != null) is.close(); } catch (Exception ignored) {}
                         try { if (os != null) os.close(); } catch (Exception ignored) {}
                         try { if (conn != null) conn.disconnect(); } catch (Exception ignored) {}

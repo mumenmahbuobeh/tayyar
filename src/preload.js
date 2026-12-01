@@ -24,6 +24,7 @@ const bridge = {
   remove: inv('remove'),
   open: inv('open'),
   reveal: inv('reveal'),
+  openDownloadWindow: inv('openDownloadWindow'),
   chooseDir: inv('chooseDir'),
   openExtensionFolder: inv('openExtensionFolder'),
   downloadExtensionZip: inv('extension:downloadZip'),

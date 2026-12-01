@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tayyar — Download Progress</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #0a0e14;
+      color: #f8fafc;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Arabic", sans-serif;
+    }
+    .dl-win-shell {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 100%;
+      padding: 18px 20px;
+      box-sizing: border-box;
+      background: radial-gradient(circle at 12% 10%, rgba(6, 182, 212, 0.12), transparent 50%),
+                  radial-gradient(circle at 88% 90%, rgba(59, 130, 246, 0.10), transparent 55%),
+                  #0d121a;
+    }
+    .dl-win-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .dl-win-status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .dl-win-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
+      flex-shrink: 0;
+    }
+    .dl-win-dot.paused { background: #f59e0b; box-shadow: 0 0 10px rgba(245, 158, 11, 0.5); }
+    .dl-win-dot.error { background: #ef4444; box-shadow: 0 0 10px rgba(239, 68, 68, 0.5); }
+    .dl-win-title { font-size: 16px; font-weight: 700; color: #f8fafc; margin: 0; }
+    .dl-win-sub { font-size: 12px; color: #94a3b8; margin: 2px 0 0; }
+    .dl-win-body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin: 12px 0;
+      flex: 1;
+    }
+    .dl-win-file-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .dl-win-ext {
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.28);
+      flex-shrink: 0;
+    }
+    .dl-win-file-info { min-width: 0; flex: 1; }
+    .dl-win-fname {
+      font-size: 14px;
+      font-weight: 600;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dl-win-url {
+      font-size: 11.5px;
+      color: #64748b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+    .dl-win-prog-card {
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(6, 182, 212, 0.06);
+      border: 1px solid rgba(6, 182, 212, 0.22);
+    }
+    .dl-win-prog-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .dl-win-pct { font-size: 24px; font-weight: 800; color: #38bdf8; }
+    .dl-win-speed {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.28);
+    }
+    .dl-win-bar-bg {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    .dl-win-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9, #10b981);
+      transition: width 0.2s ease;
+    }
+    .dl-win-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .dl-win-stat {
+      padding: 9px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .dl-win-stat-lbl { font-size: 10.5px; color: #64748b; margin-bottom: 3px; }
+    .dl-win-stat-val { font-size: 12.5px; font-weight: 700; color: #f8fafc; }
+    .dl-win-limit-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: #94a3b8;
+    }
+    .dl-win-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .dl-win-foot-right { display: flex; gap: 8px; }
+  </style>
+</head>
+<body>
+  <div class="dl-win-shell">
+    <div class="dl-win-head">
+      <div class="dl-win-status-row">
+        <span class="dl-win-dot" id="dlDot"></span>
+        <div>
+          <h2 class="dl-win-title" id="dlStatusTitle">Downloading...</h2>
+          <p class="dl-win-sub" id="dlSub">Multi-connection Turbo Transfer</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="dl-win-body">
+      <div class="dl-win-file-card">
+        <span class="dl-win-ext" id="dlExt">FILE</span>
+        <div class="dl-win-file-info">
+          <div class="dl-win-fname" id="dlFilename">Loading...</div>
+          <div class="dl-win-url" id="dlUrl">...</div>
+        </div>
+      </div>
+
+      <div class="dl-win-prog-card">
+        <div class="dl-win-prog-top">
+          <span class="dl-win-pct" id="dlPct">0%</span>
+          <span class="dl-win-speed" id="dlSpeed">0 B/s</span>
+        </div>
+        <div class="dl-win-bar-bg">
+          <div class="dl-win-bar-fill" id="dlBar"></div>
+        </div>
+      </div>
+
+      <div class="dl-win-stats">
+        <div class="dl-win-stat">
+          <div class="dl-win-stat-lbl" id="lblSize">File Size</div>
+          <div class="dl-win-stat-val" id="dlTotal">--</div>
+        </div>
+        <div class="dl-win-stat">
+          <div class="dl-win-stat-lbl" id="lblDone">Downloaded</div>
+          <div class="dl-win-stat-val" id="dlDone">0 B</div>
+        </div>
+        <div class="dl-win-stat">
+          <div class="dl-win-stat-lbl" id="lblEta">Time Left</div>
+          <div class="dl-win-stat-val" id="dlEta">Calculating...</div>
+        </div>
+        <div class="dl-win-stat">
+          <div class="dl-win-stat-lbl" id="lblResume">Resume Support</div>
+          <div class="dl-win-stat-val" id="dlResume" style="color:#34d399;">Yes</div>
+        </div>
+      </div>
+
+      <div class="dl-win-limit-row">
+        <span id="lblLimit">Speed Limit</span>
+        <select id="dlSpeedLimit" class="styled-select" style="padding:5px 10px;font-size:12px;">
+          <option value="0">⚡ Unlimited (أقصى سرعة)</option>
+          <option value="10485760">10 MB/s</option>
+          <option value="5242880">5 MB/s</option>
+          <option value="2097152">2 MB/s</option>
+          <option value="1048576">1 MB/s</option>
+          <option value="524288">512 KB/s</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="dl-win-foot">
+      <button type="button" class="pill-btn light" id="btnCancel">Stop &amp; Cancel</button>
+      <div class="dl-win-foot-right">
+        <button type="button" class="pill-btn outline" id="btnFolder" style="display:none;">Open Folder</button>
+        <button type="button" class="pill-btn primary" id="btnAction">Pause</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (async () => {
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get('id');
+      const lang = localStorage.getItem('tayyar_lang') === 'ar' ? 'ar' : 'en';
+      const isAr = lang === 'ar';
+      document.documentElement.lang = lang;
+      document.documentElement.dir = isAr ? 'rtl' : 'ltr';
+
+      if (isAr) {
+        document.getElementById('dlSub').textContent = 'نقل سريع متعدد الاتصالات';
+        document.getElementById('lblSize').textContent = 'حجم الملف';
+        document.getElementById('lblDone').textContent = 'تم تحميله';
+        document.getElementById('lblEta').textContent = 'الوقت المتبقي';
+        document.getElementById('lblResume').textContent = 'دعم الاستئناف';
+        document.getElementById('lblLimit').textContent = 'تحديد السرعة';
+        document.getElementById('btnCancel').textContent = 'إيقاف وإلغاء';
+        document.getElementById('btnFolder').textContent = 'فتح المجلد';
+      }
+
+      const fmtBytes = (b) => {
+        if (!b || b <= 0) return '0 B';
+        const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+        const i = Math.min(u.length - 1, Math.floor(Math.log(b) / Math.log(1024)));
+        return (b / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1) + ' ' + u[i];
+      };
+      const fmtEta = (sec) => {
+        if (!sec || !isFinite(sec) || sec <= 0) return isAr ? 'جاري الحساب...' : 'Calculating...';
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = Math.floor(sec % 60);
+        return h > 0 ? `${h}h ${m}m` : m > 0 ? `${m}m ${s}s` : `${s}s`;
+      };
+
+      let currentItem = null;
+      const render = (d) => {
+        if (!d) return;
+        currentItem = d;
+        const name = d.filename || 'download';
+        const ext = (name.split('.').pop() || 'FILE').toUpperCase().slice(0, 5);
+        document.getElementById('dlExt').textContent = ext;
+        document.getElementById('dlFilename').textContent = name;
+        document.getElementById('dlUrl').textContent = d.url || '';
+        document.title = `${d.status === 'completed' ? '✓' : (d.total > 0 ? Math.min(100, Math.round((d.downloaded / d.total) * 100)) + '%' : '')} ${name} — Tayyar`;
+
+        const pct = d.status === 'completed' ? 100 : (d.total > 0 ? Math.min(99, Math.round((d.downloaded / d.total) * 100)) : 0);
+        document.getElementById('dlPct').textContent = `${pct}%`;
+        document.getElementById('dlBar').style.width = `${pct}%`;
+        document.getElementById('dlTotal').textContent = d.total > 0 ? fmtBytes(d.total) : '--';
+        document.getElementById('dlDone').textContent = fmtBytes(d.downloaded || 0);
+        document.getElementById('dlSpeed').textContent = d.status === 'completed'
+          ? (isAr ? 'مكتمل' : 'Completed')
+          : `${fmtBytes(d.speed || 0)}/s`;
+        document.getElementById('dlEta').textContent = d.status === 'completed'
+          ? (isAr ? 'تم الانتهاء' : 'Done')
+          : (d.speed > 0 && d.total > 0 ? fmtEta((d.total - d.downloaded) / d.speed) : (isAr ? 'جاري الحساب...' : 'Calculating...'));
+        document.getElementById('dlResume').textContent = d.resumable !== false ? (isAr ? 'نعم' : 'Yes') : (isAr ? 'لا' : 'No');
+
+        const dot = document.getElementById('dlDot');
+        const titleEl = document.getElementById('dlStatusTitle');
+        const btnAction = document.getElementById('btnAction');
+        const btnFolder = document.getElementById('btnFolder');
+        dot.className = 'dl-win-dot';
+        if (d.status === 'completed') {
+          titleEl.textContent = isAr ? 'اكتمل التحميل!' : 'Download Completed!';
+          btnAction.textContent = isAr ? 'فتح الملف' : 'Open File';
+          btnFolder.style.display = 'inline-flex';
+        } else if (d.status === 'paused') {
+          dot.classList.add('paused');
+          titleEl.textContent = isAr ? 'متوقف مؤقتاً' : 'Paused';
+          btnAction.textContent = isAr ? 'استئناف' : 'Resume';
+          btnFolder.style.display = 'none';
+        } else if (d.status === 'error') {
+          dot.classList.add('error');
+          titleEl.textContent = d.error || (isAr ? 'فشل التحميل' : 'Download Failed');
+          btnAction.textContent = isAr ? 'إعادة المحاولة' : 'Retry';
+          btnFolder.style.display = 'none';
+        } else {
+          titleEl.textContent = isAr ? 'جاري التحميل...' : 'Downloading...';
+          btnAction.textContent = isAr ? 'إيقاف مؤقت' : 'Pause';
+          btnFolder.style.display = 'none';
+        }
+      };
+
+      const list = await window.tayyar.list();
+      const found = list.find((x) => x.id === id);
+      if (found) render(found);
+
+      window.tayyar.on('dl:update', (d) => { if (d && d.id === id) render(d); });
+      window.tayyar.on('dl:complete', (d) => { if (d && d.id === id) render(d); });
+      window.tayyar.on('dl:progress', (batch) => {
+        if (Array.isArray(batch)) {
+          const item = batch.find((x) => x.id === id);
+          if (item) render(item);
+        }
+      });
+      window.tayyar.on('dl:removed', (removedId) => {
+        if (removedId === id) window.close();
+      });
+
+      document.getElementById('btnAction').addEventListener('click', async () => {
+        if (!currentItem) return;
+        if (currentItem.status === 'completed') {
+          await window.tayyar.open(id);
+        } else if (currentItem.status === 'paused' || currentItem.status === 'error') {
+          await window.tayyar.resume(id);
+        } else {
+          await window.tayyar.pause(id);
+        }
+      });
+
+      document.getElementById('btnFolder').addEventListener('click', async () => {
+        if (currentItem) await window.tayyar.reveal(id);
+      });
+
+      document.getElementById('btnCancel').addEventListener('click', async () => {
+        await window.tayyar.remove(id, false);
+        window.close();
+      });
+
+      document.getElementById('dlSpeedLimit').addEventListener('change', async (e) => {
+        const bps = Number(e.target.value) || 0;
+        const kb = Math.round(bps / 1024);
+        await window.tayyar.setSettings({ speedLimitKB: kb });
+      });
+    })();
+  </script>
+</body>
+</html>

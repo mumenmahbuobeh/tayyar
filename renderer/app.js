@@ -4771,6 +4771,10 @@
   function openActiveDownloadModal(id) {
     const d = S.items.get(id);
     if (!d) return;
+    if (window.tayyar?.openDownloadWindow) {
+      window.tayyar.openDownloadWindow(id).catch(() => {});
+      return;
+    }
     currentActiveDlId = id;
     const modal = $('#activeDlModal');
     if (!modal) return;

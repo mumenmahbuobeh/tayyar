@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, Notification, clipboard, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Notification, clipboard, Menu, Tray, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -17,6 +17,10 @@ const THEMES = {
 
 let win = null;
 let mgr = null;
+let tray = null;
+let isQuitting = false;
+let bgNotifiedOnce = false;
+const dlWindows = new Map();
 
 if (!app.requestSingleInstanceLock()) {
   console.log('Another instance is holding single instance lock! Quitting.');
@@ -30,7 +34,78 @@ app.on('second-instance', () => {
   }
 });
 
-const send = (ch, payload) => { if (win && !win.isDestroyed()) win.webContents.send(ch, payload); };
+const send = (ch, payload) => {
+  if (win && !win.isDestroyed()) win.webContents.send(ch, payload);
+  for (const w of dlWindows.values()) {
+    if (w && !w.isDestroyed()) w.webContents.send(ch, payload);
+  }
+};
+
+function openDownloadWindow(id) {
+  if (!id) return { ok: false };
+  const existing = dlWindows.get(id);
+  if (existing && !existing.isDestroyed()) {
+    if (existing.isMinimized()) existing.restore();
+    existing.show();
+    existing.focus();
+    return { ok: true };
+  }
+  const dlWin = new BrowserWindow({
+    width: 500,
+    height: 440,
+    minWidth: 440,
+    minHeight: 380,
+    resizable: true,
+    minimizable: true,
+    maximizable: false,
+    show: true,
+    title: 'Tayyar — Download Progress',
+    backgroundColor: '#0d121a',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  dlWin.setMenuBarVisibility(false);
+  dlWin.loadFile(path.join(__dirname, '..', 'renderer', 'download-window.html'), { query: { id: String(id) } });
+  dlWin.on('closed', () => dlWindows.delete(id));
+  dlWindows.set(id, dlWin);
+  return { ok: true };
+}
+
+function createTray() {
+  if (tray) return;
+  try {
+    const iconPath = path.join(__dirname, '..', 'assets', 'icons', '32x32.png');
+    const fallbackIcon = path.join(__dirname, '..', 'assets', 'icon.png');
+    const img = nativeImage.createFromPath(fs.existsSync(iconPath) ? iconPath : fallbackIcon);
+    tray = new Tray(img);
+    tray.setToolTip('تيّار — مدير التحميلات');
+    const showMain = () => {
+      if (!win || win.isDestroyed()) {
+        createWindow();
+      } else {
+        if (win.isMinimized()) win.restore();
+        win.show();
+        win.focus();
+      }
+    };
+    const contextMenu = Menu.buildFromTemplate([
+      { label: 'فتح تيّار / Open Tayyar', click: showMain },
+      { label: 'إيقاف الكل مؤقتاً / Pause All', click: () => mgr && mgr.pauseAll() },
+      { label: 'استئناف الكل / Resume All', click: () => mgr && mgr.resumeAll() },
+      { type: 'separator' },
+      { label: 'خروج نهائي / Quit Tayyar', click: () => { isQuitting = true; app.quit(); } },
+    ]);
+    tray.setContextMenu(contextMenu);
+    tray.on('click', showMain);
+    tray.on('double-click', showMain);
+  } catch (e) {
+    console.error('Tray init warning:', e.message);
+  }
+}
 
 function applyTheme() {
   if (!win || process.platform === 'darwin') return;
@@ -67,6 +142,20 @@ function createWindow() {
   });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  win.on('close', (e) => {
+    if (!isQuitting) {
+      e.preventDefault();
+      win.hide();
+      const hasActive = mgr && mgr.list().some((d) => d.status === 'downloading' || d.status === 'queued');
+      if (hasActive && !bgNotifiedOnce && Notification.isSupported()) {
+        bgNotifiedOnce = true;
+        new Notification({
+          title: 'تيّار يعمل في الخلفية',
+          body: 'تستمر التحميلات في الخلفية. يمكنك إعادة فتح النافذة من أيقونة شريط المهام.',
+        }).show();
+      }
+    }
+  });
   win.on('closed', () => { win = null; });
   console.log('loadFile dispatched');
 }
@@ -250,13 +339,14 @@ function wireIpc() {
       return { ok: false, error: e.message };
     }
   });
-  h('pause', (ids) => ids.forEach((id) => mgr.pause(id)));
-  h('resume', (ids) => ids.forEach((id) => mgr.resume(id)));
+  h('pause', (ids) => (Array.isArray(ids) ? ids : [ids]).forEach((id) => mgr.pause(id)));
+  h('resume', (ids) => (Array.isArray(ids) ? ids : [ids]).forEach((id) => mgr.resume(id)));
   h('pauseAll', () => mgr.pauseAll());
   h('resumeAll', () => mgr.resumeAll());
-  h('remove', (ids, del) => ids.forEach((id) => mgr.remove(id, !!del)));
+  h('remove', (ids, del) => (Array.isArray(ids) ? ids : [ids]).forEach((id) => mgr.remove(id, !!del)));
   h('open', (id) => { const d = mgr.list().find((x) => x.id === id); if (d && d.status === 'completed') return shell.openPath(d.path); });
   h('reveal', (id) => { const d = mgr.list().find((x) => x.id === id); if (d && d.path) shell.showItemInFolder(d.status === 'completed' ? d.path : d.path + '.part'); });
+  h('openDownloadWindow', (id) => openDownloadWindow(id));
   h('chooseDir', async () => {
     const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : r.filePaths[0];
@@ -515,13 +605,17 @@ app.whenReady().then(() => {
   });
   wireIpc();
   createWindow();
+  createTray();
   startBridge();
   watchClipboard();
   console.log('All initialized');
-  app.on('activate', () => { if (!win) createWindow(); });
+  app.on('activate', () => {
+    if (!win || win.isDestroyed()) createWindow();
+    else { win.show(); win.focus(); }
+  });
 }).catch((err) => {
   console.error('whenReady error:', err);
 });
 
-app.on('before-quit', () => { if (mgr) mgr.shutdown(); });
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('before-quit', () => { isQuitting = true; if (mgr) mgr.shutdown(); });
+app.on('window-all-closed', () => { /* Keep running in background tray; user quits explicitly from tray menu */ });
